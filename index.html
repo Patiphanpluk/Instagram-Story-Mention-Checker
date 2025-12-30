@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IG Story Inspector V3.2</title>
+    <title>IG Story Inspector V5.1 - Fix Profile Flickering</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM CDN -->
@@ -11,39 +11,51 @@
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <!-- Babel for JSX -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Sarabun', sans-serif; }
-        .animate-in { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-in { animation: fadeIn 0.4s ease-out forwards; }
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
+            from { opacity: 0; transform: translateY(8px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        kbd {
-            font-family: monospace;
-            background: #e2e8f0;
-            padding: 2px 4px;
-            border-radius: 4px;
-            border: 1px solid #cbd5e1;
-        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+        .media-glow { box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
+        img { transition: opacity 0.3s ease; }
     </style>
 </head>
-<body class="bg-[#f8fafc]">
+<body class="bg-[#f8fafc] text-slate-900 font-light">
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect } = React;
+        const { useState, useMemo, useCallback } = React;
 
-        // ไอคอนจำลอง (เนื่องจาก Lucide React ใน CDN ต้องเรียกผ่านก้อนใหญ่)
         const Icon = ({ name, size = 20, className = "" }) => {
-            useEffect(() => {
-                if (window.lucide) {
-                    window.lucide.createIcons();
-                }
-            }, [name]);
-            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+            const icons = {
+                search: <path d="M22 22l-6-6M10 18a8 8 0 100-16 8 8 0 000 16z" />,
+                "search-code": <g><path d="M16 18l2 2 4-4"/><path d="M20 12V8a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2h4"/><circle cx="12" cy="12" r="3"/><path d="M9 8.5c.5-1.5 3.5-1.5 4 0"/><path d="M9 15.5c.5 1.5 3.5 1.5 4 0"/></g>,
+                sparkles: <g><path d="M12 3v1M12 20v1M4.2 4.2l.7.7M18.4 18.4l.7.7M3 12h1M20 12h1M4.2 19.8l.7-.7M18.4 5.6l.7-.7M9 12a3 3 0 116 0 3 3 0 01-6 0z" /></g>,
+                user: <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" />,
+                tag: <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82zM7 7h.01" />,
+                music: <path d="M9 18V5l12-2v13M9 22c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm12-4c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z" />,
+                clock: <g><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" /></g>,
+                layers: <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />,
+                image: <g><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21" /></g>,
+                video: <g><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2" /></g>,
+                "map-pin": <g><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3" /></g>,
+                link: <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />,
+                "alert-circle": <g><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01" /></g>,
+                "external-link": <g><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" /></g>,
+                "eye": <g><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></g>,
+                "layout": <g><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></g>,
+                "download": <g><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></g>
+            };
+
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{width: size, height: size}}>{icons[name] || <circle cx="12" cy="12" r="10" />}</svg>
+            );
         };
 
         const App = () => {
@@ -51,6 +63,8 @@
             const [results, setResults] = useState(null);
             const [error, setError] = useState(null);
             const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [filterType, setFilterType] = useState('ALL');
+            const [viewMode, setViewMode] = useState('detailed');
 
             const extractMentions = (item) => {
                 let mentions = [];
@@ -66,33 +80,34 @@
                 return [...new Set(mentions)];
             };
 
-            const extractMusic = (item) => {
-                if (item.story_music_stickers?.[0]?.music_asset_info) {
-                    const info = item.story_music_stickers[0].music_asset_info;
-                    return { title: info.title, artist: info.display_artist };
-                }
-                return null;
-            };
-
-            const extractHashtags = (item) => {
-                return item.story_hashtags?.map(h => h.hashtag?.name) || [];
-            };
-
             const findStoryItems = (obj) => {
                 let foundItems = [];
                 let foundOwner = null;
-
                 const recurse = (current) => {
                     if (!current || typeof current !== 'object') return;
+                    
+                    // มองหา reels_media
                     if (current.reels_media && Array.isArray(current.reels_media)) {
                         current.reels_media.forEach(reel => {
-                            if (reel.user) foundOwner = reel.user;
+                            if (reel.user) {
+                                // พยายามดึงข้อมูลเจ้าของที่มี profile_pic_url ที่ดีที่สุด
+                                if (!foundOwner || (!foundOwner.profile_pic_url && reel.user.profile_pic_url)) {
+                                    foundOwner = reel.user;
+                                }
+                            }
                             if (reel.items) foundItems = [...foundItems, ...reel.items];
                         });
                     }
-                    if (!foundOwner || foundItems.length === 0) {
-                        Object.values(current).forEach(v => recurse(v));
+
+                    // แผนสำรองหาเจ้าของสตอรี่จากที่อื่นใน JSON
+                    if (!foundOwner && current.username && (current.profile_pic_url || current.profile_pic_url_hd)) {
+                        // ตรวจสอบว่าเป็นเจ้าของสตอรี่จริงๆ ไม่ใช่ผู้ใช้ปัจจุบัน
+                        if (current.username !== "________.pluk") {
+                           foundOwner = current;
+                        }
                     }
+
+                    Object.values(current).forEach(v => recurse(v));
                 };
                 recurse(obj);
                 return { foundItems, foundOwner };
@@ -101,7 +116,6 @@
             const analyzeStoryCode = () => {
                 setIsAnalyzing(true);
                 setError(null);
-                
                 setTimeout(() => {
                     try {
                         if (!htmlInput.trim()) {
@@ -109,7 +123,6 @@
                             setIsAnalyzing(false);
                             return;
                         }
-
                         const potentialJsonBlocks = htmlInput.match(/({[\s\S]*?})(?=<\/script>|;|$)/g) || [];
                         let allItems = [];
                         let finalOwner = null;
@@ -119,173 +132,195 @@
                                 const parsed = JSON.parse(block.trim());
                                 const { foundItems, foundOwner } = findStoryItems(parsed);
                                 if (foundItems.length > 0) allItems = [...allItems, ...foundItems];
-                                if (foundOwner) finalOwner = foundOwner;
+                                if (foundOwner && !finalOwner) finalOwner = foundOwner;
                             } catch (e) {}
                         });
 
                         if (allItems.length === 0) {
-                            setError('ไม่พบข้อมูลสตอรี่! ตรวจสอบว่าคุณได้ Copy "Source Code" (Ctrl+U) จากหน้าสตอรี่มาทั้งหมดขณะที่สตอรี่ยังแสดงอยู่');
+                            setError('ไม่พบข้อมูลสตอรี่! กรุณาคัดลอกโค้ดใหม่ขณะเปิดสตอรี่อยู่');
                         } else {
                             const uniqueItems = Array.from(new Map(allItems.map(item => [item.id, item])).values());
                             setResults({
                                 owner: finalOwner,
-                                stories: uniqueItems.map(item => ({
-                                    id: item.id,
-                                    type: item.media_type === 1 ? 'IMAGE' : 'VIDEO',
-                                    time: new Date(item.taken_at * 1000).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
-                                    date: new Date(item.taken_at * 1000).toLocaleDateString('th-TH'),
-                                    mentions: extractMentions(item),
-                                    music: extractMusic(item),
-                                    hashtags: extractHashtags(item),
-                                    location: item.story_locations?.[0]?.location?.name,
-                                    links: item.story_link_stickers?.[0]?.story_link?.url,
-                                    thumbnail: item.image_versions2?.candidates?.[0]?.url
-                                }))
+                                stories: uniqueItems.map(item => {
+                                    const rawBgUrl = item.reel_media_background?.image_versions2?.candidates?.[0]?.url || 
+                                                    item.story_app_attribution?.background_image_url ||
+                                                    null;
+
+                                    return {
+                                        id: item.id,
+                                        type: item.media_type === 1 ? 'IMAGE' : 'VIDEO',
+                                        time: new Date(item.taken_at * 1000).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
+                                        date: new Date(item.taken_at * 1000).toLocaleDateString('th-TH'),
+                                        mentions: extractMentions(item),
+                                        music: item.story_music_stickers?.[0]?.music_asset_info,
+                                        location: item.story_locations?.[0]?.location?.name,
+                                        links: item.story_link_stickers?.[0]?.story_link?.url,
+                                        thumbnail: item.image_versions2?.candidates?.[0]?.url,
+                                        originalUrl: item.media_type === 2 ? item.video_versions?.[0]?.url : item.image_versions2?.candidates?.[0]?.url,
+                                        rawBackground: rawBgUrl
+                                    };
+                                })
                             });
                         }
                     } catch (err) {
-                        setError('เกิดข้อผิดพลาดในการประมวลผล: ' + err.message);
+                        setError('ข้อผิดพลาด: ' + err.message);
                     } finally {
                         setIsAnalyzing(false);
                     }
                 }, 100);
             };
 
+            const filteredStories = useMemo(() => {
+                if (!results) return [];
+                return results.stories.filter(s => filterType === 'ALL' || s.type === filterType);
+            }, [results, filterType]);
+
+            // ฟังก์ชันจัดการรูปภาพที่โหลดไม่ได้ ป้องกันการกระพริบวนลูป
+            const handleImageError = useCallback((e, fallbackText = "User") => {
+                e.target.onerror = null; // ป้องกัน infinite loop
+                e.target.src = `https://via.placeholder.com/150?text=${fallbackText}`;
+                e.target.style.opacity = "0.6";
+            }, []);
+
             return (
-                <div className="min-h-screen p-4 md:p-8">
-                    <div className="max-w-5xl mx-auto">
+                <div className="min-h-screen p-4 md:p-8 bg-[#f8fafc]">
+                    <div className="max-w-6xl mx-auto text-center">
                         
-                        <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 p-8 mb-10 transition-all">
+                        {/* Section Input */}
+                        <div className="bg-white rounded-[2rem] shadow-xl border border-slate-100 p-6 md:p-10 mb-8 transition-all inline-block w-full">
                             <div className="flex items-center gap-4 mb-6">
-                                <div className="p-3 bg-indigo-600 rounded-2xl text-white shadow-lg">
+                                <div className="p-3 bg-indigo-600 rounded-2xl text-white shadow-lg shrink-0">
                                     <Icon name="search-code" size={28} />
                                 </div>
-                                <div>
-                                    <h1 className="text-2xl font-black text-slate-800 tracking-tight">IG STORY INSPECTOR V3.2</h1>
-                                    <p className="text-slate-400 text-sm font-medium italic">Advanced Metadata Extractor</p>
+                                <div className="text-left">
+                                    <h1 className="text-2xl font-black text-slate-800 tracking-tight leading-none uppercase">Story Inspector V5.1</h1>
+                                    <p className="text-slate-400 text-sm font-medium italic mt-2">วิเคราะห์สตอรี่และดึงไฟล์ต้นฉบับ</p>
                                 </div>
                             </div>
 
                             <textarea
-                                className="w-full h-48 p-5 border-2 border-slate-100 rounded-3xl focus:ring-4 focus:ring-indigo-50 focus:border-indigo-400 transition-all font-mono text-[10px] mb-5 bg-slate-50 text-slate-600"
-                                placeholder="คลิกขวาที่หน้า IG Story > View Page Source > คัดลอกทั้งหมดมาวางที่นี่..."
+                                className="w-full h-40 p-5 border-2 border-slate-100 rounded-3xl focus:ring-4 focus:ring-indigo-50 transition-all font-mono text-[10px] mb-5 bg-slate-50 text-slate-600 custom-scrollbar outline-none"
+                                placeholder="วาง Source Code (Ctrl+U) ที่นี่..."
                                 value={htmlInput}
                                 onChange={(e) => setHtmlInput(e.target.value)}
                             />
 
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={analyzeStoryCode}
-                                    disabled={isAnalyzing}
-                                    className={`flex-1 text-white font-black py-5 rounded-3xl shadow-xl transition-all flex items-center justify-center gap-3 ${isAnalyzing ? 'bg-slate-400' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'}`}
-                                >
-                                    {isAnalyzing ? 'กำลังวิเคราะห์...' : <><Icon name="sparkles" size={22} /> วิเคราะห์สตอรี่แบบละเอียด</>}
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <button onClick={analyzeStoryCode} disabled={isAnalyzing} className={`flex-1 text-white font-black py-4 rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3 ${isAnalyzing ? 'bg-slate-400' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
+                                    {isAnalyzing ? 'กำลังประมวลผล...' : <><Icon name="sparkles" size={22} /> เริ่มการวิเคราะห์</>}
                                 </button>
-                                <button 
-                                    onClick={() => {setHtmlInput(''); setResults(null); setError(null);}}
-                                    className="px-8 py-5 border-2 border-slate-100 text-slate-400 font-bold rounded-3xl hover:bg-slate-50 transition-all"
-                                >
-                                    ล้างค่า
-                                </button>
+                                <button onClick={() => {setHtmlInput(''); setResults(null); setError(null);}} className="px-8 py-4 border-2 border-slate-100 text-slate-400 font-bold rounded-2xl hover:bg-slate-50 transition-all">ล้างค่า</button>
                             </div>
-
-                            {error && (
-                                <div className="mt-6 p-4 bg-rose-50 border border-rose-100 text-rose-600 rounded-2xl text-sm font-bold flex items-center gap-2">
-                                    <Icon name="alert-circle" size={18}/> {error}
-                                </div>
-                            )}
+                            {error && <div className="mt-4 p-4 bg-rose-50 text-rose-600 rounded-2xl text-sm font-bold flex gap-2 animate-in"><Icon name="alert-circle" size={18}/>{error}</div>}
                         </div>
 
                         {results && (
-                            <div className="space-y-8 animate-in">
-                                <div className="bg-white p-6 rounded-[2.5rem] shadow-xl border border-slate-50 flex items-center gap-6 relative overflow-hidden">
-                                    <div className="relative">
-                                        <img 
-                                            src={results.owner?.profile_pic_url} 
-                                            className="w-24 h-24 rounded-full border-4 border-white shadow-lg ring-4 ring-indigo-50 bg-slate-100 object-cover" 
-                                            onError={(e)=>{ e.target.onerror = null; e.target.src='https://via.placeholder.com/150?text=Profile'; }}
-                                        />
-                                        <div className="absolute -bottom-1 -right-1 bg-green-500 w-6 h-6 rounded-full border-4 border-white"></div>
+                            <div className="space-y-6 animate-in">
+                                {/* Header Results */}
+                                <div className="bg-white p-6 rounded-[2rem] shadow-xl border border-slate-50 flex flex-col lg:flex-row items-center gap-6">
+                                    <div className="flex items-center gap-6 flex-1 text-left">
+                                        <div className="relative shrink-0">
+                                            <img 
+                                                key={results.owner?.username}
+                                                src={results.owner?.profile_pic_url_hd || results.owner?.profile_pic_url} 
+                                                className="w-20 h-20 rounded-full border-4 border-white shadow-lg object-cover bg-slate-100" 
+                                                onError={(e) => handleImageError(e, results.owner?.username?.charAt(0) || 'U')}
+                                            />
+                                            <div className="absolute -bottom-1 -right-1 bg-green-500 w-6 h-6 rounded-full border-4 border-white shadow-sm"></div>
+                                        </div>
+                                        <div>
+                                            <h2 className="text-2xl font-black text-slate-800 tracking-tighter leading-none">@{results.owner?.username || 'Private Account'}</h2>
+                                            <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mt-2 flex items-center gap-1">
+                                                <Icon name="layers" size={12}/> พบสตอรี่ {results.stories.length} รายการ
+                                            </p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <p className="text-indigo-600 font-black text-xs uppercase tracking-widest mb-1">Target Account</p>
-                                        <h2 className="text-3xl font-black text-slate-800">@{results.owner?.username || 'ไม่ระบุชื่อ'}</h2>
-                                        <div className="flex items-center gap-4 mt-2">
-                                            <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-bold">สตอรี่ทั้งหมด {results.stories.length} รายการ</span>
+
+                                    <div className="flex flex-wrap gap-4 items-center justify-center bg-slate-50 p-2 rounded-3xl shrink-0">
+                                        <div className="flex bg-white rounded-xl shadow-sm overflow-hidden p-1">
+                                            <button onClick={()=>setViewMode('detailed')} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-all ${viewMode === 'detailed' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-600'}`}><Icon name="layout" size={14}/>Detailed</button>
+                                            <button onClick={()=>setViewMode('clean')} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-all ${viewMode === 'clean' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-600'}`}><Icon name="eye" size={14}/>Clean Media</button>
+                                        </div>
+                                        <div className="h-6 w-px bg-slate-200 hidden md:block"></div>
+                                        <div className="flex bg-white rounded-xl shadow-sm overflow-hidden p-1">
+                                            {['ALL', 'IMAGE', 'VIDEO'].map(t => (
+                                                <button key={t} onClick={()=>setFilterType(t)} className={`px-4 py-2 rounded-lg text-[10px] font-black transition-all ${filterType === t ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-300 hover:text-slate-500'}`}>{t}</button>
+                                            ))}
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
-                                    {results.stories.map((story, idx) => (
-                                        <div key={story.id} className="bg-white rounded-[2rem] shadow-lg border border-slate-100 overflow-hidden flex flex-col hover:shadow-2xl transition-all group">
-                                            <div className="flex p-6 gap-6">
-                                                <div className="w-32 h-48 bg-slate-100 rounded-3xl overflow-hidden shrink-0 relative shadow-inner">
-                                                    <img 
-                                                        src={story.thumbnail} 
-                                                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" 
-                                                        onError={(e)=>{ e.target.style.display = 'none'; }}
-                                                    />
-                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                                                    <div className="absolute bottom-3 left-3 flex flex-col text-white">
-                                                        <span className="text-[10px] font-black opacity-70 uppercase">Story ID</span>
-                                                        <span className="text-xs font-black tracking-tighter">#{idx + 1}</span>
+                                {/* Results Grid */}
+                                <div className={`grid gap-8 pb-20 ${viewMode === 'clean' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+                                    {filteredStories.map((story, idx) => (
+                                        <div key={story.id} className={`bg-white shadow-lg border border-slate-100 overflow-hidden transition-all animate-in flex flex-col ${viewMode === 'clean' ? 'rounded-[2.5rem] p-3' : 'rounded-[2rem]'}`}>
+                                            
+                                            {viewMode === 'clean' ? (
+                                                <div className="flex flex-col gap-4 flex-1">
+                                                    <div className="relative group aspect-[9/16] rounded-[2rem] overflow-hidden bg-slate-100 shadow-inner ring-1 ring-slate-100">
+                                                        <img src={story.thumbnail} className="w-full h-full object-cover" loading="lazy" />
+                                                        <div className="absolute top-4 left-4 bg-black/40 backdrop-blur-md text-white text-[10px] px-3 py-1 rounded-full font-black">#{idx+1}</div>
+                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-4">
+                                                            <a href={story.originalUrl} target="_blank" className="bg-white text-slate-900 px-6 py-3 rounded-2xl shadow-2xl hover:scale-105 transition-transform flex items-center gap-2 font-black text-xs uppercase tracking-wider">
+                                                                <Icon name="external-link" size={16} /> Open Media
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                    <div className="px-3 pb-2 space-y-3">
+                                                        <div className="flex justify-between items-center text-slate-400 font-black text-[10px]">
+                                                            <span>{story.time}</span>
+                                                            <span className="bg-indigo-50 text-indigo-500 px-2 py-0.5 rounded uppercase">{story.type}</span>
+                                                        </div>
+                                                        {story.rawBackground && (
+                                                            <a href={story.rawBackground} target="_blank" className="flex items-center justify-center gap-2 w-full py-3 bg-indigo-600 text-white rounded-2xl text-[11px] font-black shadow-lg hover:bg-indigo-700 transition-all">
+                                                                <Icon name="sparkles" size={14}/> Get Background Image
+                                                            </a>
+                                                        )}
                                                     </div>
                                                 </div>
-
-                                                <div className="flex-1 min-w-0 flex flex-col py-1">
-                                                    <div className="flex items-center justify-between mb-4">
-                                                        <div className="flex items-center gap-1 text-slate-400 font-bold text-[10px]">
-                                                            <Icon name="clock" size={12}/> {story.time} | {story.date}
+                                            ) : (
+                                                <div className="flex p-6 gap-6 flex-1">
+                                                    <div className="w-36 h-52 bg-slate-100 rounded-[2rem] overflow-hidden shrink-0 relative shadow-inner ring-1 ring-slate-100">
+                                                        <img src={story.thumbnail} className="w-full h-full object-cover" loading="lazy" />
+                                                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                                                        <div className="absolute bottom-3 left-3 flex flex-col text-white text-left">
+                                                            <span className="text-[9px] font-black opacity-60 uppercase">Story Slide</span>
+                                                            <span className="text-sm font-black tracking-tighter">#{idx + 1}</span>
                                                         </div>
-                                                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-md ${story.type === 'VIDEO' ? 'bg-purple-100 text-purple-600' : 'bg-blue-100 text-blue-600'}`}>
-                                                            {story.type}
-                                                        </span>
                                                     </div>
-                                                    
-                                                    <div className="space-y-4">
-                                                        <div>
-                                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1">
-                                                                <Icon name="tag" size={12} className="text-pink-500" /> แท็กบุคคล
-                                                            </p>
-                                                            {story.mentions.length > 0 ? (
-                                                                <div className="flex flex-wrap gap-1.5">
-                                                                    {story.mentions.map(m => (
-                                                                        <span key={m} className="bg-pink-50 text-pink-600 px-3 py-1 rounded-xl text-xs font-black ring-1 ring-pink-100 shadow-sm">
-                                                                            @{m}
-                                                                        </span>
-                                                                    ))}
-                                                                </div>
-                                                            ) : <p className="text-xs text-slate-300 italic font-medium">ไม่มีการแท็ก</p>}
+                                                    <div className="flex-1 min-w-0 flex flex-col py-1 text-left">
+                                                        <div className="flex items-center justify-between mb-4">
+                                                            <div className="text-slate-400 font-bold text-[10px] flex items-center gap-1"><Icon name="clock" size={12}/> {story.time}</div>
+                                                            <span className={`text-[9px] font-black px-2 py-1 rounded-lg ${story.type === 'VIDEO' ? 'bg-purple-100 text-purple-600' : 'bg-blue-100 text-blue-600'}`}>{story.type}</span>
                                                         </div>
-
-                                                        {story.music && (
-                                                            <div className="bg-indigo-50/50 p-2.5 rounded-2xl border border-indigo-100/50">
-                                                                <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1 flex items-center gap-1">
-                                                                    <Icon name="music" size={12} /> เพลง
-                                                                </p>
-                                                                <p className="text-xs text-indigo-700 font-bold truncate">{story.music.title}</p>
-                                                                <p className="text-[10px] text-indigo-400 font-medium truncate">{story.music.artist}</p>
+                                                        <div className="space-y-4 flex-1">
+                                                            <div>
+                                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1"><Icon name="tag" size={12} className="text-pink-500" /> แท็กบุคคล</p>
+                                                                {story.mentions.length > 0 ? (
+                                                                    <div className="flex flex-wrap gap-1.5">{story.mentions.map(m => <span key={m} className="bg-pink-50 text-pink-600 px-3 py-1 rounded-xl text-[10px] font-black ring-1 ring-pink-100">@{m}</span>)}</div>
+                                                                ) : <p className="text-xs text-slate-300 italic">ไม่มีการแท็ก</p>}
                                                             </div>
-                                                        )}
-
-                                                        <div className="flex flex-wrap gap-3 pt-2">
-                                                            {story.location && (
-                                                                <div className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100">
-                                                                    <Icon name="map-pin" size={12} className="text-rose-500" />
-                                                                    <span className="text-[10px] font-bold text-slate-600 truncate max-w-[100px]">{story.location}</span>
-                                                                </div>
-                                                            )}
-                                                            {story.links && (
-                                                                <a href={story.links} target="_blank" rel="noreferrer" className="flex items-center gap-1 bg-amber-50 px-2 py-1 rounded-lg border border-amber-100 hover:bg-amber-100 transition-colors">
-                                                                    <Icon name="link" size={12} className="text-amber-600" />
-                                                                    <span className="text-[10px] font-bold text-amber-700">ลิงก์แนบ</span>
+                                                            {story.music && <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100/50">
+                                                                <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1 flex items-center gap-1"><Icon name="music" size={12} /> เพลงประกอบ</p>
+                                                                <p className="text-xs text-indigo-700 font-black truncate leading-none">{story.music.title}</p>
+                                                                <p className="text-[10px] text-indigo-400 font-bold truncate mt-1">{story.music.display_artist}</p>
+                                                            </div>}
+                                                        </div>
+                                                        
+                                                        <div className="flex flex-col gap-2 mt-4">
+                                                            <a href={story.originalUrl} target="_blank" className="flex items-center justify-center gap-2 w-full py-2.5 bg-slate-900 text-white text-[10px] font-black rounded-xl hover:bg-indigo-600 transition-all shadow-md">
+                                                                <Icon name="external-link" size={14} /> Open Original File
+                                                            </a>
+                                                            {story.rawBackground && (
+                                                                <a href={story.rawBackground} target="_blank" className="flex items-center justify-center gap-2 w-full py-2.5 bg-indigo-50 text-indigo-600 text-[10px] font-black rounded-xl hover:bg-indigo-100 transition-all border border-indigo-100">
+                                                                    <Icon name="sparkles" size={14} /> Get Background
                                                                 </a>
                                                             )}
                                                         </div>
                                                     </div>
                                                 </div>
-                                            </div>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -293,35 +328,32 @@
                         )}
                         
                         {!results && (
-                            <div className="bg-indigo-900 text-white p-10 rounded-[3rem] shadow-2xl relative overflow-hidden">
-                                <div className="relative z-10">
-                                    <h3 className="text-2xl font-black mb-6 flex items-center gap-3">
-                                        <Icon name="search" size={28}/> วิธีการใช้งาน
-                                    </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-indigo-100 leading-relaxed">
-                                        <div className="space-y-4">
-                                            <p className="flex gap-4 items-start bg-white/10 p-4 rounded-2xl border border-white/10">
-                                                <span className="bg-white text-indigo-900 w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-black text-sm">1</span>
-                                                <span>เปิดหน้าสตอรี่ Instagram บนคอมพิวเตอร์</span>
-                                            </p>
-                                            <p className="flex gap-4 items-start bg-white/10 p-4 rounded-2xl border border-white/10">
-                                                <span className="bg-white text-indigo-900 w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-black text-sm">2</span>
-                                                <span>กดปุ่ม <b>Ctrl + U</b> (หรือคลิกขวา {'->'} View Page Source)</span>
-                                            </p>
+                            <div className="bg-indigo-950 text-white p-10 md:p-16 rounded-[3rem] shadow-2xl relative overflow-hidden text-left border-8 border-white">
+                                <div className="relative z-10 max-w-2xl">
+                                    <h3 className="text-3xl font-black mb-8 flex items-center gap-4 tracking-tighter uppercase italic text-indigo-400"><Icon name="download" size={36}/> วิธีดึงไฟล์ต้นฉบับ "ชั้นล่างสุด"</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8 font-medium">
+                                        <div className="space-y-6">
+                                            <div className="flex gap-5 items-start">
+                                                <span className="bg-white text-indigo-950 w-8 h-8 rounded-xl shrink-0 flex items-center justify-center font-black text-lg">1</span>
+                                                <span className="text-sm leading-relaxed">เปิดสตอรี่บนเบราว์เซอร์ และกด <kbd className="bg-indigo-700 border-indigo-400 text-white px-2 uppercase">Ctrl + U</kbd></span>
+                                            </div>
+                                            <div className="flex gap-5 items-start">
+                                                <span className="bg-white text-indigo-950 w-8 h-8 rounded-xl shrink-0 flex items-center justify-center font-black text-lg">2</span>
+                                                <span className="text-sm leading-relaxed">กด <kbd className="bg-indigo-700 border-indigo-400 text-white px-2">Ctrl + A</kbd> และ <kbd className="bg-indigo-700 border-indigo-400 text-white px-2">Ctrl + C</kbd> เพื่อคัดลอกทั้งหมด</span>
+                                            </div>
                                         </div>
-                                        <div className="space-y-4">
-                                            <p className="flex gap-4 items-start bg-white/10 p-4 rounded-2xl border border-white/10">
-                                                <span className="bg-white text-indigo-900 w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-black text-sm">3</span>
-                                                <span>กด <b>Ctrl + A</b> และ <b>Ctrl + C</b> เพื่อคัดลอกทั้งหมด</span>
-                                            </p>
-                                            <p className="flex gap-4 items-start bg-white/10 p-4 rounded-2xl border border-white/10">
-                                                <span className="bg-white text-indigo-900 w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-black text-sm">4</span>
-                                                <span>นำโค้ดที่ได้มาวางในช่องด้านบน แล้วกดปุ่มวิเคราะห์</span>
-                                            </p>
+                                        <div className="space-y-6">
+                                            <div className="flex gap-5 items-start">
+                                                <span className="bg-white text-indigo-950 w-8 h-8 rounded-xl shrink-0 flex items-center justify-center font-black text-lg">3</span>
+                                                <span className="text-sm leading-relaxed text-indigo-200 underline underline-offset-4">วางโค้ดในช่องด้านบน แล้วกดวิเคราะห์</span>
+                                            </div>
+                                            <div className="p-4 bg-white/10 rounded-2xl text-xs leading-relaxed text-indigo-200 font-bold border-l-4 border-indigo-400">
+                                                ระบบจะพยายามแยกภาพพื้นหลังดิบที่ไม่มีสติกเกอร์บังออกมาให้ครับ
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/20 blur-[100px] rounded-full -mr-20 -mt-20"></div>
+                                <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 blur-[100px] rounded-full"></div>
                             </div>
                         )}
                     </div>
